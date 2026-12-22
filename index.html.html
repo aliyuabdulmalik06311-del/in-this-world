@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>IN THIS WORLD - Movie Maker</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0b14;color:#eef;font:16px/1.45 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:0 auto}
+h1{font-size:24px;letter-spacing:3px;text-align:center;margin:14px 0}
+canvas#out{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;display:block}
+.card{background:#161625;border:1px solid #29294a;border-radius:12px;padding:12px;margin-top:12px}
+h2{font-size:16px;margin:0 0 8px}
+button,select,.btn{font:inherit;min-height:46px;border-radius:10px;border:1px solid #3b3b66;background:#24243d;color:#fff;padding:8px 12px}
+button.main{background:#6d3df2;border-color:#8b63ff;font-weight:700;width:100%}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;min-width:0}
+label{font-size:13px;color:#aab;display:block;margin-top:8px}label select{width:100%;margin-top:3px;color:#fff}
+textarea{width:100%;height:240px;background:#0e0e1a;color:#eef;border:1px solid #333;border-radius:8px;padding:8px;font-size:16px}
+progress{width:100%;height:10px;margin-top:8px}
+#status{font-size:14px;color:#cdd;margin-top:6px;min-height:20px}
+small{color:#99a;display:block;margin-top:6px}
+a.btn{display:block;text-align:center;text-decoration:none;margin-top:8px}
+input[type=range]{width:100%;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>IN THIS WORLD</h1>
+<canvas id="out" width="1280" height="720"></canvas>
+<input type="range" id="seek" min="0" max="240" step="0.1" value="0" aria-label="Timeline">
+<div class="row"><button id="play">▶ Preview</button><button id="stop">■ Stop</button></div>
+<div id="status">Ready. You can preview now (no voice yet).</div>
+<progress id="bar" max="1" value="0"></progress>
+
+<div class="card">
+  <h2>1. Voice and sound</h2>
+  <label>Narrator (American male)
+    <select id="voice"><option value="am_michael">Michael (warm)</option><option value="am_fenrir">Fenrir (deeper)</option><option value="am_puck">Puck (younger)</option></select></label>
+  <label>Speaking speed
+    <select id="speed"><option value="0.9">Slow</option><option value="1" selected>Normal</option><option value="1.1">Fast</option></select></label>
+  <label>Music volume
+    <select id="music"><option value="0.5">Quiet</option><option value="1" selected>Normal</option><option value="1.5">Loud</option></select></label>
+  <div class="row"><button class="main" id="make">🎙 Generate voice + movie</button></div>
+  <small>First time downloads the free voice model (about 90 MB). Use Wi-Fi.</small>
+</div>
+
+<div class="card">
+  <h2>2. Export</h2>
+  <label>Quality<select id="res"><option value="720">720p (recommended for iPhone)</option><option value="1080">1080p (newer iPhones)</option></select></label>
+  <label>Subtitles<select id="subs"><option value="1">On, burned into video</option><option value="0">Off (upload the .srt to YouTube)</option></select></label>
+  <div class="row"><button class="main" id="export">⬇ Export video</button></div>
+  <div class="row"><button id="cancel" disabled>Cancel export</button><button id="srt">Subtitles (.srt)</button></div>
+  <div id="result"></div>
+  <small>Keep this page open and the screen on while exporting.</small>
+</div>
+
+<div class="card">
+  <h2>3. Your story</h2>
+  <textarea id="story" spellcheck="true"></textarea>
+  <div class="row"><button id="apply">Apply changes</button><button id="reset">Restore original</button></div>
+  <small>One paragraph = one scene. Optional first line in brackets sets place, time and mood, e.g. [forest, night, danger].<br>
+  Places: town, forest, city, rooftop, cave, lab, volcano, core. Times: day, sunset, night. Moods: calm, tense, danger, sad, hero.<br>
+  Names: Alex, Ryan, Mia, Lily, Noah, Shadow King. Action words such as run, fight, fall, jump, point, hug, cheer, explode, portal, lightning are animated.</small>
+</div>
+<small>An original blocky-style animation tool. Not affiliated with or endorsed by Roblox Corporation.</small>
+</main>
+
+<script type="module">
+/* ================= STORY ================= */
+const DEFAULT_STORY = `[town, day, calm]
+In this world, five friends shared everything. Alex, Ryan, Mia, Lily and Noah walked the same streets and trusted each other completely.
+
+[town, day, calm]
+Alex was the leader. He wore black, and the silver necklace his father gave him.
+
+[town, sunset, calm]
+Mia loved her star hat. Lily loved her headphones. Noah never stopped smiling.
+
+[town, sunset, tense]
+But Ryan was quiet. At night he heard a voice that nobody else could hear. It promised him power.
+
+[town, sunset, danger]
+Then the ground began to shake. A crack split the street, and purple light exploded into the sky.
+
+[town, night, tense]
+Lily pulled off her headphones. "That is not an earthquake," she said. "Something under the city is calling."
+
+[forest, night, tense]
+The friends ran into the forest, following the light.
+
+[forest, night, tense]
+Deep in the woods, Alex's necklace started to glow. It was showing them the way.
+
+[cave, night, tense]
+They found a hidden cave. Mia pointed at ancient drawings on the wall.
+
+[cave, night, sad]
+The drawings showed a World Core, a crystal that keeps every living thing alive. And a King of Shadows who wants to break it.
+
+[cave, night, danger]
+Suddenly the cave collapsed! Noah fell toward the dark, but Ryan grabbed his hand and pulled him back.
+
+[cave, night, calm]
+"I will always have your back," Ryan said. Noah believed him. They all did.
+
+[core, night, calm]
+Deep underground they found the Core, shining like a blue sun. Only Alex's necklace could protect it.
+
+[core, night, tense]
+Alex handed the necklace to Ryan. "Hold it while I open the gate," he said.
+
+[core, night, danger]
+A portal tore open. The Shadow King stepped out, and Ryan walked to his side. His eyes burned red.
+
+[core, night, sad]
+"I am tired of standing behind you," Ryan said. He gave the necklace to the Shadow King.
+
+[core, night, danger]
+Lightning struck the Core. The crystal cracked, and the Shadow King's army of darkness began to rise.
+
+[volcano, night, danger]
+The floor burst into rivers of fire. Alex, Mia, Lily and Noah ran for their lives.
+
+[rooftop, night, sad]
+They escaped to the highest rooftop. The sky was turning black. Alex fell to his knees. "This is my fault," he whispered.
+
+[rooftop, night, hero]
+"No," said Mia. "We started this together, and we finish it together." Lily took his hand. Noah stood beside them.
+
+[core, night, danger]
+The four friends charged back to fight. Noah shielded Mia. Lily's music shook the shadows apart.
+
+[core, night, tense]
+The Shadow King raised his hand to destroy Alex, and he laughed at Ryan. "You were never my partner. Only my tool."
+
+[core, night, hero]
+Ryan's eyes flickered. He remembered his friends. He jumped in front of the blast and tore the necklace from the Shadow King's hand.
+
+[core, night, hero]
+"Alex, catch!" Alex and Ryan lifted the necklace together. All five friends joined hands as the Core exploded with light.
+
+[rooftop, sunset, hero]
+When the light faded, the Shadow King was gone. The sun rose, and the friends cheered.
+
+[town, sunset, calm]
+Ryan asked if they could ever forgive him. Alex smiled. "That is what friends are for."
+
+[forest, night, tense]
+But far away, in the dark of the forest, one small piece of shadow opened its eyes.`;
+
+/* ================= HELPERS ================= */
+const $ = id => document.getElementById(id);
+const clamp = (v,a=0,b=1) => Math.max(a, Math.min(b, v));
+const lerp = (a,b,t) => a + (b-a)*t;
+const smooth = t => { t = clamp(t); return t*t*(3-2*t); };
+const rng = s => () => (s = (s*16807) % 2147483647) / 2147483647;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const status = (m, p) => { $('status').textContent = m; if (p !== undefined) $('bar').value = p; };
+
+/* ================= SCENE DIRECTOR ================= */
+const NAMES = ['Alex','Ryan','Mia','Lily','Noah'];
+const ACTIONS = [['fall',/\b(fall|falls|fell|knees|collapsed)\b/i],['run',/\b(run|runs|ran|charged|escaped|chase\w*)\b/i],
+  ['fight',/\b(fight|fought|attack\w*|shield\w*|struck)\b/i],['jump',/\b(jump\w*|leap\w*)\b/i],['walk',/\b(walk\w*|stepped|follow\w*)\b/i],
+  ['cheer',/\b(cheer\w*|laugh\w*)\b/i],['point',/\b(point\w*|raised|lifted|handed|gave|catch|grabbed)\b/i],['hug',/\b(hug\w*|hands|together|beside)\b/i]];
+const PLACES = {town:/town|street|school|home|village/i, forest:/forest|wood|tree/i, city:/city/i, rooftop:/roof/i, cave:/cave|tunnel/i, lab:/\blab\b|machine/i, volcano:/volcano|lava|fire/i, core:/\bcore\b|crystal/i};
+
+function parseStory(text){
+  let prev = {place:'town', time:'day', cast:NAMES.slice()}, betrayed = false;
+  return text.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean).map((block, i) => {
+    let tag = '';
+    block = block.replace(/^\[([^\]]*)\]\s*/, (m,t) => { tag = t.toLowerCase(); return ''; }).replace(/\s+/g,' ').trim();
+    if (!block) return null;
+    const words = tag.split(/[,\s]+/);
+    const place = words.find(w => w in PLACES) || Object.keys(PLACES).find(k => PLACES[k].test(block)) || prev.place;
+    const time = words.find(w => /^(day|sunset|night)$/.test(w)) || (/night|dark/i.test(block) ? 'night' : /sunset|evening/i.test(block) ? 'sunset' : prev.time);
+    const mood = words.find(w => /^(calm|tense|danger|sad|hero)$/.test(w)) ||
+      (/betray|alone|cry|whisper|sorry|lost/i.test(block) ? 'sad' : /explo|attack|fight|run|collapse|fire|lightning/i.test(block) ? 'danger' :
+       /shadow|secret|dark|voice|strange/i.test(block) ? 'tense' : /together|win|saved|cheer|light/i.test(block) ? 'hero' : 'calm');
+    let cast = NAMES.filter(n => new RegExp('\\b'+n+'\\b','i').test(block));
+    if (/friends|everyone|they all|\bthey\b/i.test(block)) cast = /betray/i.test(text) && betrayed ? [...new Set([...cast, ...NAMES.filter(n => n!=='Ryan')])] : NAMES.slice();
+    if (!cast.length) cast = prev.cast;
+    const acts = {};
+    const sentences = block.match(/[^.!?]+[.!?]+["”]?\s*|[^.!?]+$/g).map(s => s.trim()).filter(Boolean);
+    for (const s of sentences){
+      const hit = ACTIONS.find(a => a[1].test(s)); if (!hit) continue;
+      let who = cast.filter(n => new RegExp('\\b'+n+'\\b','i').test(s));
+      if (!who.length) who = cast;
+      who.forEach(n => acts[n] = hit[0]);
+    }
+    const villain = /shadow king|king of shadows/i.test(block) && !/gone|drawings/i.test(block);
+    const traitor = /betray|walked to his side|gave the necklace to the shadow|never my partner/i.test(block) && cast.includes('Ryan');
+    if (traitor) betrayed = true;
+    if (/jumped in front|forgive|remembered his friends/i.test(block)) betrayed = false;
+    const fx = {
+      shake:/shake|explo|collapse|burst|fell apart/i.test(block), boom:/explo|burst|collapse|blast/i.test(block),
+      lightning:/lightning|thunder|struck/i.test(block), portal:/portal/i.test(block), crack:/crack|split/i.test(block),
+      steps:/\b(ran|run|walk\w*|charged)\b/i.test(block), glow:/glow|necklace/i.test(block), redEyes:/eyes burned|eyes flicker|power|betray/i.test(block),
+      core:place==='core' || /crystal/i.test(block), eye:/opened its eyes/i.test(block), flash:/exploded with light|light faded/i.test(block)
+    };
+    const scene = {i, text:block, sentences, place, time, mood, cast, acts, villain, traitor, fx};
+    prev = scene;
+    return scene;
+  }).filter(Boolean);
+}
+
+/* ================= 3D ENGINE (tiny WebGL, no libraries) ================= */
+const glc = document.createElement('canvas'); glc.width = 1280; glc.height = 720;
+const gl = glc.getContext('webgl', {alpha:true, antialias:true, premultipliedAlpha:true});
+if (!gl) status('This browser could not start 3D graphics (WebGL).');
+function shader(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, shader(gl.VERTEX_SHADER, `attribute vec3 p;attribute vec3 n;uniform mat4 VP,M;varying vec3 vn;varying float d;
+void main(){vec4 w=M*vec4(p,1.);vn=mat3(M)*n;gl_Position=VP*w;d=gl_Position.w;}`));
+gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, `precision mediump float;varying vec3 vn;varying float d;uniform vec3 col,amb,sun,fog,L;uniform float em,al,fd;
+void main(){vec3 N=normalize(vn);vec3 c=col*(amb+sun*max(dot(N,L),0.));c=mix(c,col,em);c=mix(c,fog,clamp((d-20.)*fd,0.,.92)*(1.-em*.7));gl_FragColor=vec4(c*al,al);}`));
+gl.linkProgram(prog); gl.useProgram(prog);
+const U = {}; ['VP','M','col','amb','sun','fog','L','em','al','fd'].forEach(n => U[n] = gl.getUniformLocation(prog, n));
+{
+  const v = [];
+  const faces = [[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]],[[1,0,0],[0,0,-1],[0,1,0]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[1,0,0],[0,0,-1]],[[0,-1,0],[1,0,0],[0,0,1]]];
+  for (const [n,a,b] of faces) for (const [s,t] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])
+    v.push(...[0,1,2].map(k => (n[k]+a[k]*s+b[k]*t)*.5), ...n);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  ['p','n'].forEach((name,k) => { const loc = gl.getAttribLocation(prog, name); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,k*12); });
+}
+const mul = (a,b) => { const r = new Float32Array(16); for (let c=0;c<4;c++) for (let w=0;w<4;w++) r[c*4+w] = a[w]*b[c*4]+a[4+w]*b[c*4+1]+a[8+w]*b[c*4+2]+a[12+w]*b[c*4+3]; return r; };
+const T = (x,y,z) => new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);
+const S = (x,y,z) => new Float32Array([x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1]);
+const RX = a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]); };
+const RY = a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]); };
+const RZ = a => { const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]); };
+const M = (...m) => m.reduce(mul);
+const rgb = h => [(h>>16&255)/255, (h>>8&255)/255, (h&255)/255];
+let glass = [];
+/* box(parent, centre, size, colour, glow, opacity, rotation) */
+function box(P, x,y,z, w,h,d, color, em=0, al=1, rz=0){
+  const m = rz ? M(P, T(x,y,z), RZ(rz), S(w,h,d)) : mul(P, M(T(x,y,z), S(w,h,d)));
+  if (al < 1) glass.push([m,color,em,al]); else paint(m,color,em,1);
+}
+function paint(m,color,em,al){ gl.uniformMatrix4fv(U.M,false,m); gl.uniform3fv(U.col,rgb(color)); gl.uniform1f(U.em,em); gl.uniform1f(U.al,al); gl.drawArrays(gl.TRIANGLES,0,36); }
+const I = T(0,0,0);
+
+/* ================= CHARACTERS ================= */
+const LOOK = {
+  Alex:{skin:0xf1c7a0, shirt:0x17171c, pants:0x0f0f13, hair:0x0b0b0e},
+  Ryan:{skin:0xe9bd98, shirt:0x141114, pants:0x161016, hair:0x0c0a0c, trim:0xd11a2a},
+  Mia: {skin:0xf4cba6, shirt:0xb14a8c, pants:0x34345a, hair:0x6b3f1f},
+  Lily:{skin:0xf6d2b3, shirt:0x4667b8, pants:0x23233a, hair:0x0e0d12},
+  Noah:{skin:0xd9a577, shirt:0xf2f2f4, pants:0xe4e4ea, hair:0x4a2f1c},
+  King:{skin:0x2b1840, shirt:0x1a0c2b, pants:0x10071c, hair:0x07030c}
+};
+function character(name, a, t){
+  const L = LOOK[name], k = a.scale || 1, ph = t*9 + a.seed;
+  let la=0, ra=0, ll=0, rl=0, laz=0, raz=0, y=0, lean=0, nod=Math.sin(t*1.4+a.seed)*.03;
+  switch (a.act){
+    case 'run': ll=Math.sin(ph)*.9; rl=-ll; la=-ll; ra=ll; lean=.22; y=Math.abs(Math.cos(ph))*.2; break;
+    case 'walk': ll=Math.sin(ph*.55)*.5; rl=-ll; la=-ll*.8; ra=ll*.8; break;
+    case 'fight': ra=-1.6+Math.sin(ph)*.9; la=-1.2-Math.sin(ph)*.6; ll=.3; rl=-.3; lean=.12; break;
+    case 'jump': y=Math.abs(Math.sin(t*3+a.seed))*1.6; la=ra=-2.7; ll=.4; rl=-.2; break;
+    case 'point': ra=-1.55+Math.sin(t*2)*.05; break;
+    case 'cheer': laz=-2.6-Math.sin(ph*.7)*.25; raz=-laz; y=Math.abs(Math.sin(t*5+a.seed))*.35; break;
+    case 'hug': laz=-1.15; raz=1.15; break;
+    case 'fall': y=-.95; ll=rl=-1.45; la=ra=-.35; nod=.45; lean=.15; break;
+    case 'raise': ra=-2.8; break;
+    default: la=Math.sin(t*1.6+a.seed)*.07; ra=-la;
+  }
+  box(I, a.x,.03,a.z, 2.3*k,.05,1.6*k, 0x000000, 1, .3);
+  const R = M(T(a.x, y*k, a.z), RY(a.face), S(k,k,k));
+  for (const [sx,r] of [[-.5,ll],[.5,rl]]){ const P = M(R, T(sx,2,0), RX(r));
+    box(P,0,-1,0,.96,2,.96,L.pants); box(P,0,-1.85,.08,1,.32,1.1,name==='Noah'?0xcfd2da:0x24242c);
+    if (name==='Ryan') box(P,0,-1,.5,.18,1.6,.04,L.trim,.5); }
+  const B = M(R, T(0,2,0), RX(lean));
+  box(B,0,1,0,2,2,1,L.shirt);
+  if (name==='Ryan'){ box(B,0,1.45,.51,2.02,.3,.04,L.trim,.4); box(B,0,.65,.52,.3,1.1,.04,L.trim,.4); box(B,0,.06,0,2.05,.22,1.05,L.trim,.3); }
+  if (name==='Alex'){ box(B,-.3,1.65,.52,.09,.85,.05,0xd8dde8,.5,1,.65); box(B,.3,1.65,.52,.09,.85,.05,0xd8dde8,.5,1,-.65);
+    box(B,0,1.28,.54,.28,.28,.08,a.glow?0x8fe8ff:0xe9eef8,a.glow?1:.55,1,.785); if (a.glow) box(B,0,1.28,.62,.9,.9,.04,0x66ddff,1,.3,.785); }
+  if (name==='Noah') box(B,0,1,.51,.12,1.9,.03,0xb9bdc9);
+  if (name==='Lily') box(B,0,1.7,.52,.9,.14,.06,0xf4f4f4);
+  for (const [sx,rx,rz,side] of [[-1.5,la,laz,-1],[1.5,ra,raz,1]]){ const P = M(B, T(sx-side*.0,1.75,0), RZ(rz), RX(rx));
+    box(P,0,-.45,0,.94,1.45,.94,L.shirt); box(P,0,-1.45,0,.9,.55,.9,L.skin);
+    if (name==='Ryan') box(P,0,-1.05,0,.98,.24,.98,L.trim,.4); }
+  const H = M(B, T(0,2.05,0), RY(a.turn||0), RX(nod));
+  box(H,0,.68,0,1.35,1.35,1.3,L.skin);
+  const blink = (t*1.0 + a.seed*.37) % 3.4 < .12 ? .15 : 1;
+  const red = name==='Ryan', king = name==='King';
+  const ec = king ? 0xc36bff : red ? 0xff1620 : 0x1b1b24;
+  for (const sx of [-.3,.3]){
+    box(H,sx,.8,.66,.19,.23*blink,.05,ec,(red||king)?1:0);
+    if ((red && a.hot) || king) box(H,sx,.8,.69,.42,.4*blink,.02,ec,1,.35);
+    box(H,sx,1.02,.66,.34,.07,.04,0x2a1a14,0,1,(a.mad?-sx:sx*.25));
+  }
+  const sad = a.act==='fall';
+  const talk = a.talk ? .07 + Math.abs(Math.sin(t*13))*.2 : .08;
+  box(H,0,.38,.66,.44,talk,.04,0x5a1f22);
+  if (!a.talk && !sad && !a.mad) for (const sx of [-.27,.27]) box(H,sx,.43,.66,.1,.07,.04,0x5a1f22);
+  const h = L.hair;
+  if (name!=='King'){ box(H,0,1.36,-.02,1.44,.26,1.4,h); box(H,0,.82,-.68,1.42,1.1,.2,h); box(H,-.69,.95,-.1,.12,.85,1.1,h); box(H,.69,.95,-.1,.12,.85,1.1,h); }
+  if (name==='Alex') for (const [x,z,r,s] of [[-.55,.3,.6,.75],[-.25,.45,.25,.9],[.1,.4,-.15,1],[.45,.3,-.5,.85],[-.4,-.3,.4,.95],[0,-.2,0,1.1],[.4,-.35,-.35,.9]]){
+    box(H,x,1.5+s*.18,z,.32,s*.62,.32,h,0,1,r); box(H,x-Math.sin(r)*s*.4,1.5+s*.18+Math.cos(r)*s*.4,z,.16,s*.3,.16,h,0,1,r); }
+  if (name==='Ryan'){ box(H,-.3,1.3,.64,.55,.34,.12,h,0,1,.3); box(H,.35,1.36,.64,.6,.24,.12,h,0,1,-.2); box(H,.1,1.56,0,1.1,.22,1.1,h,0,1,-.08); }
+  if (name==='Mia'){ box(H,0,.3,-.66,1.46,1.1,.24,h); box(H,0,1.27,.62,1.3,.16,.14,h);
+    box(H,0,1.55,0,1.62,.18,1.6,0x101014); box(H,0,1.9,0,1.3,.6,1.3,0x16161c);
+    for (const r of [0,.785]) box(H,0,1.9,.67,.3,.3,.03,0xffdf4a,1,1,r);
+    for (const r of [0,1.2566,2.513,3.77,5.03]) box(H,-Math.sin(r)*.2,1.9+Math.cos(r)*.2,.68,.1,.26,.03,0xffdf4a,1,1,r); }
+  if (name==='Lily'){ box(H,0,-.35,-.72,1.46,2.3,.22,h); for (const sx of [-.73,.73]) box(H,sx,.2,-.2,.16,1.9,.55,h); box(H,.25,1.3,.63,.85,.26,.12,h,0,1,-.2);
+    box(H,0,1.58,0,1.75,.16,.32,0xf6f6fa,.15); for (const sx of [-.84,.84]){ box(H,sx,1.2,0,.14,.75,.28,0xf6f6fa,.15); box(H,sx,.72,0,.34,.66,.66,0xffffff,.2); } }
+  if (name==='Noah'){ box(H,0,1.58,-.03,1.5,.42,1.46,0xfafafc,.08); box(H,0,1.43,.95,1.2,.12,.62,0xf0f0f4,.08); box(H,0,1.64,.72,.34,.2,.03,0xb9bdc9); }
+  if (king){ for (const sx of [-.55,.55]){ box(H,sx,1.6,0,.3,.8,.3,0x4b1d75,.3,1,-sx*.7); box(H,sx*1.5,2.05,0,.18,.55,.18,0x9a4dff,.7,1,-sx*.2); }
+    box(B,0,.7,-.72,3,3.4,.12,0x12061f); box(B,0,1.3,.53,.5,.5,.06,0x9a4dff,1,1,.785); }
+}
+
+/* ================= WORLDS ================= */
+const SKY = { day:{top:'#3b8fe8',bot:'#bfe6ff',amb:[.62,.64,.7],sun:[.55,.5,.4]},
+  sunset:{top:'#3a2466',bot:'#ff9a5a',amb:[.55,.45,.55],sun:[.7,.42,.25]},
+  night:{top:'#03040f',bot:'#1c2150',amb:[.42,.45,.66],sun:[.34,.38,.55]} };
+const indoor = p => p==='cave'||p==='core'||p==='lab';
+function skyColors(sc){
+  if (sc.place==='cave') return ['#07060a','#1d1822'];
+  if (sc.place==='core') return ['#040316','#16235a'];
+  if (sc.place==='lab') return ['#0a1018','#1c2c3c'];
+  if (sc.place==='volcano') return ['#17040a','#8a2a10'];
+  return [SKY[sc.time].top, SKY[sc.time].bot];
+}
+function world(sc, t){
+  const r = rng(sc.place.length*977 + 13), p = sc.place, night = sc.time==='night';
+  const ground = {town:0x5a9b4c,forest:0x2f5b32,city:0x4a4d58,rooftop:0x555866,cave:0x3b343c,lab:0x56636f,volcano:0x2a1a18,core:0x22264a}[p];
+  box(I,0,-.5,-10,120,1,100,ground);
+  if (p==='town'){ box(I,0,.01,3,100,.04,9,0x55565f); for (let x=-40;x<40;x+=6) box(I,x,.05,3,2.4,.02,.35,0xf2e9a0);
+    for (let i=0;i<9;i++){ const x=-36+i*9+r()*2, z=-16-r()*5, h=5+r()*3, c=[0xd9785a,0x6a9fd8,0xe3c36a,0x9d7ac4][i%4];
+      box(I,x,h/2,z,6,h,5,c); box(I,x,h+.5,z,6.8,1,5.8,0x7a3b34); box(I,x,h+1.4,z,4.6,.9,4,0x7a3b34);
+      box(I,x,1.3,z+2.55,1.4,2.6,.1,0x503124); for (const dx of [-1.9,1.9]) box(I,x+dx,h*.62,z+2.55,1.3,1.3,.1,night?0xffd977:0xbfe4ff,night?1:.1); } }
+  if (p==='forest') for (let i=0;i<70;i++){ const x=(r()-.5)*70, z=-4-r()*34, h=4+r()*4;
+      if (Math.abs(x)<9 && z>-10) continue; box(I,x,h/2,z,1,h,1,0x4a3020); for (let j=0;j<3;j++) box(I,x,h+j*1.2,z,4.6-j*1.3,1.3,4.6-j*1.3,j%2?0x2c6b3a:0x235831);
+      if (i%9===0) box(I,x+2+Math.sin(t+i),2+Math.sin(t*2+i),z+3,.14,.14,.14,0xd8ff70,1); }
+  if (p==='city'||p==='rooftop'){ const base = p==='rooftop' ? -14 : 0;
+    for (let i=0;i<30;i++){ const x=-48+(i%15)*7+r()*3, z=-20-(i>14?14:0)-r()*5, h=(p==='rooftop'?8:9)+r()*16;
+      box(I,x,base+h/2,z,5,h,5,[0x39405c,0x4b4560,0x2e4358][i%3]);
+      for (let y=2;y<h-1;y+=2.6) for (const dx of [-1.4,0,1.4]) if (r()<.6) box(I,x+dx,base+y,z+2.53,.7,1,.06,night?0xffe08a:0xa8c8e8,night?1:.1); }
+    if (p==='rooftop'){ for (const x of [-14,14]) box(I,x,.5,-3,.8,1,18,0x777a88); box(I,0,.5,-10,28,1,.8,0x777a88); box(I,-10,1.6,-7,3,3,3,0x6a6d7a); } }
+  if (p==='cave'){ box(I,0,10,-16,70,24,2,0x2a242c);
+    for (let i=0;i<60;i++){ const x=(r()-.5)*50, z=-6-r()*9, h=1+r()*4; if (i%2) box(I,x,h/2,z,1+r()*2,h,1+r()*2,0x4a4048,0,1,(r()-.5)*.3); else box(I,x,14-h/2,z,1.2,h*1.6,1.2,0x40363f); }
+    for (let i=0;i<12;i++){ const x=-11+(i%6)*4.4, y=3+Math.floor(i/6)*2.2; box(I,x,y,-14.9,.3+r(),1.2,.1,0xc9a06a,.6,1,(r()-.5)*2); box(I,x+1,y+.3,-14.9,.8,.25,.1,0xc9a06a,.6); }
+    for (const x of [-12,12]){ box(I,x,2,-7,.3,3,.3,0x5a3a22); box(I,x,3.9,-7,.6,.7+Math.sin(t*11+x)*.15,.6,0xff9a2a,1); box(I,x,3.9,-7,2,2,2,0xff8a20,1,.12); } }
+  if (p==='lab'){ box(I,0,8,-13,60,18,1,0x2b3a4a); for (let x=-21;x<=21;x+=6){ box(I,x,3,-11.8,3.5,6,1.5,0x44566a);
+      for (let j=0;j<5;j++) box(I,x,1.2+j*1.1,-11,2.6,.18,.05,Math.sin(t*3+x+j)>0?0x5dffb0:0x236048,1); } }
+  if (p==='volcano'){ for (let i=0;i<7;i++){ const x=-24+i*8; box(I,x,.04,-7-(i%3)*5,2.4,.05,16,0xff6a10,1); box(I,x+Math.sin(t+i),.08,-7-(i%3)*5,.8,.05,14,0xffd23a,1); }
+    for (let i=0;i<40;i++){ const x=(r()-.5)*46, z=-2-r()*20, y=(r()*12+t*(1.5+r()*2))%13; box(I,x,y,z,.18,.18,.18,0xffa030,1); }
+    for (let j=0;j<8;j++) box(I,0,j*2+1,-36,40-j*4.4,2,6,0x24110e); box(I,0,17,-36,6,2,5,0xff5a10,1); }
+  if (p==='core'){ for (let i=0;i<14;i++){ const a=i/14*Math.PI*2, x=Math.cos(a)*17, z=-9+Math.sin(a)*9; if (z>-4) continue; box(I,x,5,z,1.6,10,1.6,0x2d3366); box(I,x,10.3,z,2,.5,2,0x6fd8ff,1); }
+    for (let i=0;i<30;i++){ box(I,(r()-.5)*40,1+((r()*12+t*.6)%12),-6-r()*14,.14,.14,.14,0x8fdcff,1); }
+    for (let i=1;i<4;i++) box(I,0,.04*i,-9,13-i*3,.08,9-i*2,0x39427e+i*0x101820,.3); }
+  if (sc.fx.core){ const broken = /cracked|army of darkness/i.test(sc.text), y=6.2+Math.sin(t*1.5)*.3;
+    const P = M(T(0,y,-9), RY(t*.6)), c = broken?0xc070ff:0x6fe4ff;
+    box(P,0,0,0,2,2,2,c,1,1,.785); box(P,0,0,0,1.5,3.2,1.5,0xe8fbff,1); box(P,0,0,0,4,4,4,c,1,.13+Math.sin(t*4)*.04,.785);
+    for (let i=0;i<8;i++){ const a=t+i*.785; box(I,Math.cos(a)*3.4,y+Math.sin(a*2)*.5,-9+Math.sin(a)*2,.35,.35,.35,c,1); }
+    if (broken) for (const rz of [.5,-.7]) box(P,0,0,1.03,.14,3,.05,0x12001f,1,1,rz); }
+  if (sc.fx.crack) for (let i=0;i<12;i++){ const x=-11+i*2; box(I,x,.1,1.5+(i%2)*.9,2.4,.08,.35,0xc060ff,1); if (i%3===0) box(I,x,3,1.5,.35,6+Math.sin(t*6+i),.35,0xc060ff,1,.3); }
+  if (sc.fx.portal) for (let i=0;i<18;i++){ const a=i/18*Math.PI*2+t*1.4; box(I,7+Math.cos(a)*3.2,4+Math.sin(a)*3.8,-4,1,1,.5,i%2?0x9b45ff:0xff4dd0,1,1,a); }
+  if (sc.fx.portal) box(I,7,4,-4.3,5.4,6.6,.2,0x3a0b66,1,.75);
+}
+
+/* ================= STAGING + CAMERA ================= */
+function stage(sc, u, t, talking){
+  const list = [], heroes = sc.cast.filter(n => !(sc.traitor && n==='Ryan'));
+  const gap = 3.5, shift = (sc.villain||sc.traitor) ? -4 : 0;
+  heroes.forEach((n,i) => {
+    const act = sc.acts[n] || 'idle';
+    let x = (i-(heroes.length-1)/2)*gap + shift, z = (i%2)*-1.2 + (Math.abs(x)>6?-.6:0);
+    let face = -x*.025 + (sc.villain ? .55 : 0);
+    if (act==='run'){ x += lerp(-7,4,u); face = 1.05; }
+    if (act==='walk'){ z += lerp(-4,0,smooth(u*1.3)); }
+    list.push({name:n, x, z, face, turn:sc.villain?-.2:Math.sin(t*.5+i)*.12, act, seed:i*1.7+NAMES.indexOf(n), talk:talking===n,
+      glow:sc.fx.glow, hot:sc.fx.redEyes, mad:sc.mood==='danger'});
+  });
+  if (sc.traitor) list.push({name:'Ryan', x:sc.villain?4:5.5, z:0, face:-.7, act:sc.acts.Ryan||'idle', seed:2, talk:talking==='Ryan', hot:true, mad:true});
+  if (sc.villain) list.push({name:'King', x:9, z:-1, face:-.75, act:/raised|destroy|blast/i.test(sc.text)?'raise':'idle', seed:9, scale:1.5, mad:true, talk:talking==='King'});
+  return list;
+}
+function camera(sc, u, t, actors){
+  let shot = sc.i % 4;
+  const focus = actors.find(a => sc.text.indexOf(a.name)>=0) || actors[0];
+  if (sc.villain || sc.traitor || actors.length>4 && shot===1) shot = 0;
+  const k = smooth(u);
+  let eye, look;
+  if (shot===0){ eye=[lerp(-4,4,k), 7, lerp(27,23,k)]; look=[0,3.3,-2]; }
+  else if (shot===1 && focus){ eye=[focus.x+lerp(3,1,k), 5.2, focus.z+lerp(13,10,k)]; look=[focus.x,4,focus.z]; }
+  else if (shot===2){ eye=[lerp(9,3,k), 2.6, lerp(22,19,k)]; look=[0,4.3,-3]; }
+  else { eye=[0, lerp(10,6,k), lerp(29,21,k)]; look=[0,3,-2]; }
+  if (sc.fx.shake){ const s=.28*(1-u*.6); eye[0]+=Math.sin(t*47)*s; eye[1]+=Math.cos(t*39)*s; }
+  return {eye, look};
+}
+function viewProj(eye, at){
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]), norm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l);};
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const z=norm(sub(eye,at)), x=norm(cross([0,1,0],z)), y=cross(z,x);
+  const V=new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);
+  const f=1/Math.tan(.36), n=.5, far=250;
+  return mul(new Float32Array([f/(16/9),0,0,0,0,f,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]), V);
+}
+
+/* ================= COMPOSITOR ================= */
+const out = $('out'), ctx = out.getContext('2d');
+let showSubs = true;
+let movie = {scenes:[], clips:[], total:240, voiced:false};
+
+function draw3D(c, sc, local, t, talking){
+  const W = c.canvas.width, H = c.canvas.height, u = clamp(local/sc.dur);
+  const [top,bot] = skyColors(sc);
+  const g = c.createLinearGradient(0,0,0,H*.75); g.addColorStop(0,top); g.addColorStop(1,bot); c.fillStyle=g; c.fillRect(0,0,W,H);
+  if (!indoor(sc.place) && sc.place!=='volcano'){
+    if (sc.time==='night'){ const r=rng(77); c.fillStyle='#fff'; for (let i=0;i<110;i++){ c.globalAlpha=.4+.6*Math.abs(Math.sin(t*.8+i)); c.fillRect(r()*W, r()*H*.5, W/640, W/640); } c.globalAlpha=1; }
+    if (sc.time!=='sunset' || sc.mood!=='tense'){ c.fillStyle = sc.time==='night'?'#e8edff':sc.time==='sunset'?'#ffd07a':'#fff6b0'; c.beginPath(); c.arc(W*.82, H*(sc.time==='sunset'?.34-.1*u:.15), H*.06, 0, 7); c.fill(); }
+  }
+  if (gl.canvas.width!==W || gl.canvas.height!==H){ glc.width=W; glc.height=H; }
+  gl.viewport(0,0,W,H); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); glass=[];
+  const actors = sc.fx.eye ? [] : stage(sc, u, t, talking), cam = camera(sc, u, t, actors);
+  const env = indoor(sc.place) ? {amb:[.55,.55,.72],sun:[.45,.42,.45]} : sc.place==='volcano' ? {amb:[.62,.42,.42],sun:[.6,.3,.2]} : SKY[sc.time];
+  const flash = sc.fx.lightning && ((t*1.0)%2.3 < .12);
+  gl.uniformMatrix4fv(U.VP,false,viewProj(cam.eye,cam.look));
+  gl.uniform3fv(U.amb, flash?[1.3,1.3,1.5]:env.amb); gl.uniform3fv(U.sun, env.sun);
+  gl.uniform3fv(U.L, [.37,.74,.56]); gl.uniform3fv(U.fog, rgb(parseInt(bot.slice(1),16))); gl.uniform1f(U.fd, sc.place==='forest'?.016:.009);
+  world(sc, t);
+  actors.forEach(a => character(a.name, a, t));
+  if (sc.fx.eye){ const open = smooth((u-.55)*5); for (const x of [-.6,.6]) box(I,x,2.6,5,.55,.3*open+.01,.2,0xc060ff,1); box(I,0,1.8,4.6,3,2.6,1,0x0a0212); }
+  if (sc.fx.lightning && flash){ let x=0; for (let y=16;y>6;y-=2){ const nx=x+Math.sin(y*7+Math.floor(t))*1.4; box(I,(x+nx)/2,y-1,-9,.3,2.6,.3,0xffffff,1,1,Math.atan2(nx-x,2)); x=nx; } }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  glass.forEach(([m,col,em,al]) => paint(m,col,em,al)); gl.depthMask(true);
+  c.drawImage(glc,0,0);
+  if (flash){ c.fillStyle='rgba(225,225,255,.35)'; c.fillRect(0,0,W,H); }
+  if (sc.fx.flash){ const a = smooth(1-Math.abs(u-.75)*3.5); if (a>0){ c.fillStyle=`rgba(255,255,255,${a*.92})`; c.fillRect(0,0,W,H); } }
+}
+const snap = document.createElement('canvas'), snapCtx = snap.getContext('2d'); let snapKey='';
+
+function card(c, W, H, t, a, small, big){
+  c.globalAlpha = a; c.textAlign='center'; c.textBaseline='middle';
+  c.fillStyle='#fff'; c.shadowColor='#8b4dff'; c.shadowBlur=H*.05;
+  c.font=`900 ${H*.11}px system-ui,sans-serif`; c.fillText(big, W/2, H*.3, W*.9);
+  c.font=`600 ${H*.038}px system-ui,sans-serif`; c.fillText(small, W/2, H*.41, W*.9);
+  c.shadowBlur=0; c.globalAlpha=1;
+}
+function render(t){
+  const W=out.width, H=out.height, list=movie.scenes; if (!list.length) return;
+  let i = list.findIndex(s => t < s.start+s.dur); if (i<0) i = list.length-1;
+  const sc = list[i], local = t - sc.start;
+  const clip = movie.clips.find(c => t>=c.start && t<c.start+c.dur);
+  draw3D(ctx, sc, local, t, clip ? clip.speaker : null);
+  const TR = .7;
+  if (i>0 && local<TR){
+    const prev = list[i-1], kind = i%3, p = smooth(local/TR);
+    if (kind===1){ ctx.fillStyle=`rgba(0,0,0,${1-p})`; ctx.fillRect(0,0,W,H); }
+    else {
+      const key = prev.i+'/'+W+'/'+movie.id;
+      if (snapKey!==key){ snap.width=W; snap.height=H; draw3D(snapCtx, prev, prev.dur, prev.start+prev.dur, null); snapKey=key; }
+      if (kind===0){ ctx.globalAlpha=1-p; ctx.drawImage(snap,0,0); ctx.globalAlpha=1; }
+      else ctx.drawImage(snap, p*W, 0, W*(1-p), H, p*W, 0, W*(1-p), H);
+    }
+  }
+  const v = ctx.createRadialGradient(W/2,H/2,H*.45,W/2,H/2,H*1.05); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.55)'); ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
+  if (i===0 && local<5) card(ctx,W,H,t, smooth(local/1)*smooth((5-local)/1), 'A STORY OF FRIENDSHIP AND BETRAYAL', 'IN THIS WORLD');
+  const left = movie.total - t;
+  if (left<5){ ctx.fillStyle=`rgba(0,0,0,${smooth((5-left)/4)*.8})`; ctx.fillRect(0,0,W,H); card(ctx,W,H,t,smooth((4.5-left)/1.5),'THANKS FOR WATCHING','TO BE CONTINUED'); }
+  if (t<1){ ctx.fillStyle=`rgba(0,0,0,${1-t})`; ctx.fillRect(0,0,W,H); }
+  const sub = showSubs && movie.subs.find(s => t>=s.start && t<s.end);
+  if (sub){
+    ctx.font=`700 ${H*.046}px system-ui,sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const lines=['']; for (const w of sub.text.split(' ')){ const n=(lines[lines.length-1]+' '+w).trim(); if (ctx.measureText(n).width>W*.82 && lines[lines.length-1]) lines.push(w); else lines[lines.length-1]=n; }
+    ctx.lineJoin='round'; ctx.lineWidth=H*.012; ctx.strokeStyle='#000';
+    lines.forEach((l,k) => { const y=H*.91-(lines.length-1-k)*H*.058; ctx.strokeText(l,W/2,y); ctx.fillStyle='#fff'; ctx.fillText(l,W/2,y); });
+  }
+}
+
+/* ================= TIMELINE ================= */
+let voiceData = new Map();   // sentence text -> {pcm, rate}
+function speakerOf(sentence, sc){
+  const m = sentence.match(/\b(Alex|Ryan|Mia|Lily|Noah)\s+(said|whispered|asked|shouted)|\b(?:said|whispered|asked|shouted)\s+(Alex|Ryan|Mia|Lily|Noah)/i);
+  if (m) return m[1]||m[3];
+  if (!/["“]/.test(sentence)) return null;
+  return sc.cast.find(n => sc.text.includes(n)) || null;
+}
+function buildTimeline(){
+  const scenes = parseStory($('story').value);
+  if (!scenes.length) scenes.push(...parseStory('In this world, a story begins.'));
+  const info = scenes.map(sc => {
+    const lines = sc.sentences.map(s => { const v = voiceData.get(s); return {text:s, v, dur: v ? v.pcm.length/v.rate : s.split(' ').length/2.5+.2}; });
+    return {sc, lines, need: .3 + lines.reduce((a,l) => a+l.dur+.15, 0) + .3};
+  });
+  info[0].lead = 3; info[info.length-1].tail = 4.5;
+  const base = info.reduce((a,x) => a + x.need + (x.lead||0) + (x.tail||0), 0);
+  const extra = Math.max(0, 240-base)/info.length;
+  let t=0; const clips=[], subs=[];
+  for (const x of info){
+    const sc = x.sc; sc.start = t; sc.dur = x.need + (x.lead||0) + (x.tail||0) + extra;
+    let c = t + (x.lead||.3) + extra*.4;
+    for (const l of x.lines){
+      clips.push({start:c, dur:l.dur, v:l.v, speaker:speakerOf(l.text, sc)});
+      const words = l.text.split(' '), chunks=[]; for (let i=0;i<words.length;i+=8) chunks.push(words.slice(i,i+8).join(' '));
+      let s=c; for (const ch of chunks){ const d = l.dur*ch.length/(l.text.length-chunks.length+1); subs.push({start:s, end:Math.min(s+d,c+l.dur)+.05, text:ch}); s+=d; }
+      c += l.dur+.15;
+    }
+    t += sc.dur;
+  }
+  movie = {scenes, clips, subs, total:t, id:Math.random(), voiced: clips.every(c => c.v)};
+  audioMix = null; snapKey='';
+  $('seek').max = t.toFixed(1); render(+$('seek').value || 2.5);
+}
+
+/* ================= VOICE (Kokoro-82M, runs on your phone) ================= */
+const WORKER = `
+let tts;
+self.onmessage = async ({data}) => {
+  try {
+    if (!tts) {
+      let lib;
+      try { lib = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js'); }
+      catch (e) { lib = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm'); }
+      const files = {};
+      tts = await lib.KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype:'q8', device:'wasm',
+        progress_callback: p => { if (p.status==='progress' && /onnx$/.test(p.file)) self.postMessage({progress:p.progress/100}); } });
+    }
+    const a = await tts.generate(data.text, { voice:data.voice, speed:data.speed });
+    const pcm = new Float32Array(a.audio);
+    self.postMessage({id:data.id, pcm, rate:a.sampling_rate}, [pcm.buffer]);
+  } catch (e) { self.postMessage({id:data.id, error:String(e && e.message || e)}); }
+};`;
+function idb(){ return new Promise(res => { try { const q = indexedDB.open('itw',1); q.onupgradeneeded = () => q.result.createObjectStore('v'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); } catch { res(null); } }); }
+const dbGet = (db,k) => new Promise(res => { if (!db) return res(null); const q = db.transaction('v').objectStore('v').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>res(null); });
+const dbPut = (db,k,v) => { try { db && db.transaction('v','readwrite').objectStore('v').put(v,k); } catch {} };
+
+async function generateVoice(){
+  buildTimeline();
+  const voice=$('voice').value, speed=+$('speed').value, db=await idb(), found=new Map();
+  const all = [...new Set(movie.scenes.flatMap(s => s.sentences))];
+  let worker=null, pending=null;
+  const ask = text => new Promise((res,rej) => {
+    if (!worker){
+      worker = new Worker(URL.createObjectURL(new Blob([WORKER],{type:'text/javascript'})), {type:'module'});
+      worker.onmessage = ({data}) => { if (data.progress!==undefined) return status('Downloading voice model '+Math.round(data.progress*100)+'%', data.progress);
+        data.error ? pending.rej(new Error(data.error)) : pending.res(data); };
+      worker.onerror = e => pending.rej(new Error(e.message || 'voice engine failed to start'));
+    }
+    pending={res,rej}; worker.postMessage({id:1, text:text.replace(/[“”"]/g,''), voice, speed});
+  });
+  try {
+    for (let i=0;i<all.length;i++){
+      const key = voice+'|'+speed+'|'+all[i];
+      let v = await dbGet(db,key);
+      if (!v){ status(`Recording narration ${i+1} of ${all.length}...`, i/all.length); const d = await ask(all[i]); v={pcm:d.pcm, rate:d.rate}; dbPut(db,key,v); }
+      found.set(all[i], v);
+    }
+    voiceData = found; buildTimeline();
+  } finally { worker && worker.terminate(); }
+}
+
+/* ================= MUSIC + SOUND EFFECTS ================= */
+const SR = 48000; let audioMix = null;
+const hz = n => 440*Math.pow(2,(n-69)/12);
+const MOODS = { calm:{bpm:76,chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],wave:'triangle'},
+  tense:{bpm:70,chords:[[57,60,64],[53,57,60],[57,60,64],[52,56,59]],wave:'sawtooth'},
+  danger:{bpm:132,chords:[[50,53,57],[46,50,53],[48,51,55],[45,49,52]],wave:'sawtooth'},
+  sad:{bpm:60,chords:[[57,60,64],[50,53,57],[52,55,59],[57,60,64]],wave:'sine'},
+  hero:{bpm:104,chords:[[60,64,67],[55,59,62],[57,60,64],[53,57,60]],wave:'sawtooth'} };
+/* A tiny synthesizer that writes samples directly. Much faster than thousands of Web Audio nodes. */
+async function mixAudio(){
+  if (audioMix) return audioMix;
+  status('Composing music and sound effects...', 0); await sleep(30);
+  const N = Math.ceil(movie.total*SR), L = new Float32Array(N), R = new Float32Array(N), FL = new Float32Array(N), FR = new Float32Array(N);
+  const noise = new Float32Array(SR*3); { const r=rng(5); for (let i=0;i<noise.length;i++) noise[i]=r()*2-1; }
+  const coef = f => 1-Math.exp(-2*Math.PI*Math.min(f,SR/2.2)/SR);
+  function tone(A,B,t,dur,f,vol,type='sine',atk=.02,f2=0,cut=0,pan=0){
+    const s0=Math.max(0,Math.round(t*SR)), n=Math.min(Math.round(dur*SR), N-s0); if (n<=0) return;
+    const na=Math.max(1,atk*SR), decay=Math.pow(.0006/1, 1/Math.max(1,dur*SR-na)), step=f2?Math.pow(f2/f,1/(dur*SR)):1;
+    const gl_=vol*Math.min(1,1-pan), gr=vol*Math.min(1,1+pan), k=cut?coef(cut):1;
+    let ph=0, fr=f/SR, e=1, y=0;
+    for (let i=0;i<n;i++){
+      ph+=fr; if (ph>=1) ph-=1; fr*=step;
+      let x = type==='sine' ? Math.sin(ph*6.283185) : type==='sawtooth' ? 2*ph-1 : type==='square' ? (ph<.5?1:-1) : 1-4*Math.abs(ph-.5);
+      y += k*(x-y);
+      const g = i<na ? i/na : (e*=decay);
+      A[s0+i]+=y*g*gl_; B[s0+i]+=y*g*gr;
+    }
+  }
+  /* type: low, high or band pass filtered noise */
+  function hiss(t,dur,vol,type,f,f2=0,atk=.01){
+    const s0=Math.max(0,Math.round(t*SR)), n=Math.min(Math.round(dur*SR), N-s0); if (n<=0) return;
+    const na=Math.max(1,atk*SR), decay=Math.pow(.0006, 1/Math.max(1,dur*SR-na)), step=f2?Math.pow(f2/f,1/(dur*SR)):1;
+    let freq=f, e=1, y=0, z=0, k=coef(f); const off=Math.floor(t*7919)%noise.length;
+    for (let i=0;i<n;i++){
+      if (f2 && i%64===0) k=coef(freq); freq*=step;
+      const x=noise[(off+i)%noise.length]; y+=k*(x-y);
+      let v=y; if (type==='high') v=x-y; else if (type==='band'){ z+=k*.35*(y-z); v=(y-z)*2.2; }
+      const g = (i<na ? i/na : (e*=decay))*vol*(type==='low'?1.6:1);
+      FL[s0+i]+=v*g; FR[s0+i]+=v*g;
+    }
+  }
+  for (let si=0; si<movie.scenes.length; si++){
+    const sc=movie.scenes[si], m=MOODS[sc.mood], beat=60/m.bpm, end=sc.start+sc.dur, bar=beat*4;
+    let n=0;
+    for (let t=sc.start; t<end-.3; t+=bar, n++){
+      const ch=m.chords[n%4], len=Math.min(bar+.4, end-t);
+      ch.forEach((note,k) => tone(L,R,t,len*1.3,hz(note),.085,m.wave,Math.min(.5,len/3),0,sc.mood==='hero'?1800:900,(k-1)*.5));
+      tone(L,R,t,len*1.2,hz(ch[0]-24),.16,'sine',.1);
+      for (let b=0;b<4;b++){ const at=t+b*beat; if (at>end-.2) break;
+        if (sc.mood==='danger'){ tone(L,R,at,.22,110,.42,'sine',.005,42); hiss(at+beat/2,.08,.09,'high',5000); tone(L,R,at+beat/2,.2,hz(ch[0]-12),.14,'sawtooth',.005,0,500); }
+        if (sc.mood==='tense' && b%2===0){ tone(L,R,at,.2,70,.38,'sine',.005,40); tone(L,R,at+.24,.2,62,.25,'sine',.005,38); }
+        if (sc.mood==='calm' || sc.mood==='sad') tone(L,R,at,beat*1.4,hz(ch[(b+n)%3]+12),.07,'sine',.01);
+        if (sc.mood==='hero'){ tone(L,R,at,.3,120,.35,'sine',.005,48); tone(L,R,at,beat*.45,hz(ch[b%3]+12),.06,'square',.01,0,2400); tone(L,R,at+beat/2,beat*.45,hz(ch[(b+1)%3]+12),.05,'square',.01,0,2400); }
+      }
+    }
+    const t=sc.start, f=sc.fx;
+    if (t>0) hiss(t-.35,.8,.2,'band',300,3500,.35);
+    if (sc.place==='forest') for (let k=1;k<sc.dur;k+=2.7){ tone(FL,FR,t+k,.12,3100,.025,'sine',.02,4200,0,-.6); tone(FL,FR,t+k+.18,.12,3300,.02,'sine',.02,2700,0,.6); }
+    if (sc.place==='volcano' || sc.place==='cave') hiss(t,sc.dur,sc.place==='volcano'?.2:.07,'low',220,0,1);
+    if (f.boom) for (const k of [1.2, sc.dur*.65]){ hiss(t+k,1.8,.6,'low',1800,80); tone(FL,FR,t+k,1.4,90,.6,'sine',.01,28); }
+    if (f.lightning) for (let k=Math.ceil(t/2.3)*2.3; k<end; k+=4.6){ hiss(k,.15,.5,'high',2000); hiss(k+.08,1.8,.45,'low',500,70); }
+    if (f.portal) for (let k=0;k<5;k++) tone(FL,FR,t+.5+k*.18,2.2,200+k*90,.07,'sine',.6,900+k*220);
+    if (f.crack) for (let k=0;k<7;k++) hiss(t+.8+k*.11,.09,.4,'high',1200+k*200);
+    if (f.steps) for (let k=.3;k<sc.dur*.8;k+=.34) hiss(t+k,.09,.14,'low',700);
+    if (f.glow || f.flash) for (let k=0;k<6;k++) tone(FL,FR,t+sc.dur*(f.flash?.65:.4)+k*.09,1.2,hz(76+[0,4,7,12,16,19][k]),.06,'sine',.01);
+    if (sc.traitor){ tone(FL,FR,t+1,3,58,.4,'sawtooth',.05,48,600); tone(FL,FR,t+1,3,61,.32,'sawtooth',.05,50,600); }
+    status('Composing music and sound effects...', si/movie.scenes.length); await sleep(0);
+  }
+  /* narration, resampled to the output rate */
+  const V = new Float32Array(N);
+  for (const c of movie.clips){ if (!c.v) continue; const {pcm,rate}=c.v, s0=Math.round(c.start*SR), ratio=rate/SR, n=Math.min(Math.floor((pcm.length-1)/ratio), N-s0);
+    for (let i=0;i<n;i++){ const p=i*ratio, j=p|0; V[s0+i]=pcm[j]+(pcm[j+1]-pcm[j])*(p-j); } }
+  /* mix: duck the music under the voice, fade out, soft limit */
+  const level=.6*+$('music').value, duck=new Uint8Array(N);
+  for (const c of movie.clips) if (c.v) duck.fill(1, Math.max(0,Math.round((c.start-.2)*SR)), Math.min(N,Math.round((c.start+c.dur)*SR)));
+  const soft = x => Math.abs(x)<.7 ? x : Math.sign(x)*(.7+.28*Math.tanh((Math.abs(x)-.7)/.28));
+  let g=level; const kd=coef(3), ku=coef(.6), fade=N-3*SR;
+  for (let i=0;i<N;i++){
+    g += (duck[i] ? (level*.38-g)*kd : (level-g)*ku);
+    const out_ = i>fade ? (N-i)/(3*SR) : 1, v=V[i]*1.3;
+    L[i]=soft((L[i]*g+FL[i]*.7+v)*out_); R[i]=soft((R[i]*g+FR[i]*.7+v)*out_);
+  }
+  audioMix = new AudioBuffer({numberOfChannels:2, length:N, sampleRate:SR});
+  audioMix.copyToChannel(L,0); audioMix.copyToChannel(R,1);
+  status('Sound ready.', 1);
+  return audioMix;
+}
+
+/* ================= PLAYBACK ================= */
+let ac=null, playing=null, busy=false, cancelled=false;
+function unlockAudio(){
+  try { if (navigator.audioSession) navigator.audioSession.type='playback'; } catch {}
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+}
+function stop(){ if (playing){ cancelAnimationFrame(playing.raf); try { playing.src.stop(); } catch {} playing=null; } }
+async function play(){
+  unlockAudio(); stop(); const mix = await mixAudio();
+  let from=+$('seek').value; if (from>movie.total-1) from=0;
+  const src=ac.createBufferSource(); src.buffer=mix; src.connect(ac.destination); src.start(0,from);
+  const t0=ac.currentTime-from; playing={src};
+  status(movie.voiced ? 'Playing.' : 'Playing draft preview (voice not generated yet).');
+  const tick=()=>{ const t=ac.currentTime-t0; if (t>=movie.total) return stop(); $('seek').value=t; render(t); playing.raf=requestAnimationFrame(tick); };
+  tick();
+}
+
+/* ================= EXPORT ================= */
+async function exportFast(mix, W, H, fps){
+  const mb = await import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/+esm');
+  const vq = new mb.Quality({bitrate: H>=1080 ? 7e6 : 4e6}), aq = new mb.Quality({bitrate:160e3});
+  const mp4 = await mb.canEncodeVideo('avc',{width:W,height:H,quality:vq}) && await mb.canEncodeAudio('aac',{numberOfChannels:2,sampleRate:SR,quality:aq});
+  const output = new mb.Output({format: mp4 ? new mb.Mp4OutputFormat() : new mb.WebMOutputFormat(), target:new mb.BufferTarget()});
+  const video = new mb.CanvasSource(out, {codec: mp4?'avc':'vp8', quality:vq});
+  const audio = new mb.AudioBufferSource({codec: mp4?'aac':'opus', quality:aq});
+  output.addVideoTrack(video, {frameRate:fps}); output.addAudioTrack(audio);
+  await output.start();
+  const frames=Math.ceil(movie.total*fps); let second=0; const began=performance.now();
+  for (let i=0;i<frames;i++){
+    if (cancelled){ await output.cancel(); return null; }
+    if (i%fps===0){
+      const from=second*SR, len=Math.min(SR, mix.length-from);
+      if (len>0){ const chunk=new AudioBuffer({numberOfChannels:2, length:len, sampleRate:SR});
+        for (let ch=0;ch<2;ch++) chunk.copyToChannel(mix.getChannelData(ch).subarray(from,from+len), ch);
+        await audio.add(chunk); }
+      second++;
+    }
+    render(i/fps);
+    await video.add(i/fps, 1/fps);
+    if (i%15===0){ const left=(performance.now()-began)/(i+1)*(frames-i)/1000; status(`Exporting ${Math.round(i/frames*100)}% - about ${Math.ceil(left/60)} min left`, i/frames); await sleep(0); }
+  }
+  await output.finalize();
+  return new Blob([output.target.buffer], {type: mp4?'video/mp4':'video/webm'});
+}
+async function exportRealtime(mix, fps){
+  if (!window.MediaRecorder || !out.captureStream) throw new Error('This browser cannot record video. Please update iOS.');
+  const type=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const dest=ac.createMediaStreamDestination(), src=ac.createBufferSource(); src.buffer=mix; src.connect(dest);
+  render(0);
+  const stream=new MediaStream([...out.captureStream(fps).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const rec=new MediaRecorder(stream, {mimeType:type, videoBitsPerSecond:4e6}), parts=[];
+  rec.ondataavailable=e => e.data.size && parts.push(e.data);
+  const done=new Promise((res,rej) => { rec.onstop=res; rec.onerror=() => rej(new Error('Recording failed')); });
+  let hidden=false; const vis=() => { if (document.hidden) hidden=true; }; document.addEventListener('visibilitychange',vis);
+  await ac.resume(); rec.start(1000); src.start(); const t0=ac.currentTime;
+  await new Promise(res => { const tick=()=>{ const t=ac.currentTime-t0; if (cancelled||hidden||t>=movie.total) return res(); render(t); status(`Recording in real time: ${Math.floor(t)}s of ${Math.ceil(movie.total)}s`, t/movie.total); requestAnimationFrame(tick); }; tick(); });
+  rec.stop(); src.stop(); await done; document.removeEventListener('visibilitychange',vis);
+  if (hidden) throw new Error('Recording stopped because the page went into the background. Try again and keep it open.');
+  return cancelled ? null : new Blob(parts, {type:type.split(';')[0]});
+}
+async function exportVideo(){
+  unlockAudio(); stop();
+  if (!movie.voiced && !confirm('The voice has not been generated, so this video will have no narration. Export anyway?')) return;
+  const H=+$('res').value, W=H*16/9, fps=30; showSubs = $('subs').value==='1';
+  cancelled=false; $('result').innerHTML=''; $('cancel').disabled=false;
+  let lock=null; try { lock = await navigator.wakeLock.request('screen'); } catch {}
+  try {
+    const mix=await mixAudio(); out.width=W; out.height=H; snapKey='';
+    let blob=null;
+    if (window.VideoEncoder && window.AudioEncoder){
+      try { blob=await exportFast(mix,W,H,fps); }
+      catch (e){ console.warn(e); status('Fast export unavailable, recording in real time instead...'); if (!cancelled) blob=await exportRealtime(mix,fps); }
+    } else blob=await exportRealtime(mix,fps);
+    if (!blob) return status('Export cancelled.', 0);
+    offer(blob, 'in-this-world.'+(blob.type.includes('mp4')?'mp4':'webm'), 'Save video');
+    status(`Done. ${(blob.size/1048576).toFixed(0)} MB ${blob.type.includes('mp4')?'MP4':'WebM'} ready below.`, 1);
+  } finally {
+    out.width=1280; out.height=720; snapKey=''; showSubs=true; $('cancel').disabled=true; lock && lock.release(); render(+$('seek').value);
+  }
+}
+function offer(blob, name, label){
+  const box=$('result'); box.innerHTML='';
+  const file=new File([blob], name, {type:blob.type});
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    const b=document.createElement('button'); b.className='main'; b.style.marginTop='8px'; b.textContent='📲 '+label+' (share sheet)';
+    b.onclick=() => navigator.share({files:[file]}).catch(()=>{}); box.append(b);
+  }
+  const a=document.createElement('a'); a.className='btn'; a.href=URL.createObjectURL(blob); a.download=name; a.textContent='Download '+name; box.append(a);
+}
+function makeSrt(){
+  const f = s => new Date(Math.round(s*1000)).toISOString().slice(11,23).replace('.',',');
+  return movie.subs.map((s,i) => `${i+1}\n${f(s.start)} --> ${f(s.end)}\n${s.text}\n`).join('\n');
+}
+
+/* ================= UI ================= */
+async function guard(fn){
+  if (busy) return; busy=true; ['make','export','apply','reset','play'].forEach(id => $(id).disabled=true);
+  try { await fn(); }
+  catch (e){ console.error(e); status('Problem: '+e.message+' — check your internet and try again. Finished voice lines are saved.'); }
+  finally { busy=false; ['make','export','apply','reset','play'].forEach(id => $(id).disabled=false); }
+}
+$('make').onclick = () => { unlockAudio(); stop(); guard(async () => { await generateVoice(); await mixAudio(); status(`Movie ready: ${Math.floor(movie.total/60)}:${String(Math.round(movie.total%60)).padStart(2,'0')}. Tap Preview, then Export.`,1); }); };
+$('export').onclick = () => guard(exportVideo);
+$('play').onclick = () => guard(play);
+$('stop').onclick = () => { stop(); status('Stopped.'); };
+$('cancel').onclick = () => cancelled=true;
+$('srt').onclick = () => { offer(new Blob([makeSrt()],{type:'text/plain'}), 'in-this-world.srt', 'Save subtitles'); };
+$('seek').oninput = () => { if (busy) return; stop(); render(+$('seek').value); };
+$('apply').onclick = () => { stop(); try { localStorage.setItem('itw-story',$('story').value); } catch {} buildTimeline(); status('Story applied. Generate the voice again to hear the changes.'); };
+$('reset').onclick = () => { $('story').value=DEFAULT_STORY; $('apply').onclick(); };
+$('music').onchange = () => { audioMix=null; };
+$('voice').onchange = $('speed').onchange = () => { voiceData=new Map(); buildTimeline(); status('Tap Generate to record the new voice.'); };
+let saved=null; try { saved=localStorage.getItem('itw-story'); } catch {}
+$('story').value = saved || DEFAULT_STORY;
+buildTimeline();
+window.__itw = { get movie(){return movie}, render, mixAudio, parseStory, makeSrt, fakeVoice(){ for (const s of movie.scenes.flatMap(x=>x.sentences)) voiceData.set(s,{rate:24000,pcm:new Float32Array(Math.round((s.split(' ').length/2.6+.3)*24000))}); buildTimeline(); } };
+</script>
+</body>
+</html>
